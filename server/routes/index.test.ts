@@ -83,7 +83,7 @@ describe('defineRoutes', () => {
       },
     }));
     const result = (await handlers['/api/monitoring/snapshots'](context, {}, response)) as {
-      body: Array<{ snapshot: string }>;
+      body: { snapshot: string }[];
     };
     expect(request.mock.calls[0][0].querystring).toEqual({
       filter_path: expect.stringContaining('snapshots.state'),
