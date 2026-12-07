@@ -9,6 +9,10 @@ for the plugin version. Releases are tagged `vMAJOR.MINOR.PATCH`; up to
 
 ## [Unreleased]
 
+### Changed
+
+- `eslint`, `@typescript-eslint/*` and `@types/node` are no longer declared in `package.json`; the plugin uses the versions OpenSearch Dashboards pins in its root `package.json`. Declaring different ranges made `yarn osd bootstrap` fail (`single_version_dependencies`), which broke every Dependabot bump of these packages. `yarn lint` runs the Dashboards' ESLint.
+
 ## [v1.2.1] - 2026-12-07
 
 ### Added

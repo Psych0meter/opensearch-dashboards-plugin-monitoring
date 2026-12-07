@@ -7,7 +7,7 @@
     "build": "node ../../scripts/plugin_helpers build",
     "plugin-helpers": "node ../../scripts/plugin_helpers",
     "osd": "node ../../scripts/osd",
-    "lint": "eslint .",
+    "lint": "../../node_modules/.bin/eslint .",
     "test": "../../node_modules/.bin/jest --config ./test/jest.config.js"
   },
   "dependencies": {
@@ -15,10 +15,6 @@
     "@visx/text": "^3.12.0"
   },
   "devDependencies": {
-    "@types/node": "~22.19.0",
-    "@typescript-eslint/eslint-plugin": "^8.63.0",
-    "@typescript-eslint/parser": "^8.74.0",
-    "eslint": "^10.6.0",
     "@eslint/js": "^10.0.1"
   }
 }

@@ -1,11 +1,30 @@
 version: 2
 updates:
   # Keeps the commit-pinned actions in .github/workflows up to date.
+  # One grouped PR per month instead of one per action: upload-artifact and
+  # download-artifact must stay on matching majors, and the release-only
+  # jobs are not exercised by pull request checks, so review it as a whole
+  # and run the release workflow manually before tagging.
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # eslint, @typescript-eslint/*, @types/node and typescript are deliberately
+  # NOT declared in package.json: the plugin is built inside an OpenSearch
+  # Dashboards checkout, which pins them in its root package.json and fails
+  # `yarn osd bootstrap` ([single_version_dependencies]) if the plugin declares
+  # a different range. The plugin uses the ones OpenSearch Dashboards provides.
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # visx 4 is only worth taking after trying the plugin in a real
+      # Dashboards (React version, bundling); @visx/group and @visx/text
+      # must move together.
+      - dependency-name: "@visx/*"
+        update-types: ["version-update:semver-major"]
