@@ -9,6 +9,33 @@ for the plugin version. Releases are tagged `vMAJOR.MINOR.PATCH`; up to
 
 ## [Unreleased]
 
+## [v1.2.1] - 2026-12-07
+
+### Added
+
+- `LICENSE` file (Apache-2.0) and the matching `license` field in `package.json`.
+- Zones are also read from the `availability_zone`, `rack_id` and `rack` node attributes when a node has no `zone` attribute.
+- Replication Factor tooltip explaining the value; empty-state messages for the Running Snapshots and Shards Recovery tables.
+- The CPU, Memory, JVM Heap, Swap and Filesystem columns of the Cluster Nodes table, and the Shards column of the Running Snapshots table, are sortable.
+- Unit tests for the snapshot formatter, the zone attribute fallback and the API routes (registration, error mapping, recovery query, snapshot filtering, host inventory access).
+- Dependabot configuration for GitHub Actions and npm dependencies.
+
+### Changed
+
+- The configured host inventory (`/api/monitoring/config`) is now only returned to users who can read cluster health (`cluster:monitor/health`); it no longer reveals `opensearch.hosts` and their resolved addresses to every Dashboards user.
+- Running snapshots are requested with `filter_path` and reduced server-side to the fields displayed; per-index and per-shard detail (including index names) no longer reaches the browser. The `/api/monitoring/snapshots` response is now an array of snapshots instead of the raw OpenSearch body.
+- The deprecated `monitoring.nodes` setting is flagged through OpenSearch Dashboards' own configuration deprecation mechanism instead of a manual startup warning.
+- Replication Factor is shown as the average number of replicas per primary shard (e.g. `1.00`) instead of a percentage.
+- Initializing Shards is highlighted in amber, not red, when above zero.
+- GitHub Actions are pinned to commit SHAs.
+
+### Fixed
+
+- Replication Factor and Active Shards (%) showed `--` when the value was `0`.
+- Toggling "Hide completed items" during a refresh could let a slower response for the previous setting overwrite the table.
+- Graph View merged nodes that share a name, under-counting them; nodes are now identified by node id.
+- Message IDs used by the page titles had no `.` separator (`monitoringclusterTitle`); they are now `monitoring.clusterTitle` and so on.
+
 ## [v1.2.0] - 2026-10-27
 
 ### Added
@@ -144,7 +171,8 @@ for the plugin version. Releases are tagged `vMAJOR.MINOR.PATCH`; up to
 
 - Initial 1.0.0 release, targeting OpenSearch Dashboards 3.6.0.
 
-[Unreleased]: https://github.com/Psych0meter/opensearch-dashboards-plugin-monitoring/compare/v1.2.0-osd3.9.0...HEAD
+[Unreleased]: https://github.com/Psych0meter/opensearch-dashboards-plugin-monitoring/compare/v1.2.1...HEAD
+[v1.2.1]: https://github.com/Psych0meter/opensearch-dashboards-plugin-monitoring/compare/v1.2.0-osd3.9.0...v1.2.1
 [v1.2.0]: https://github.com/Psych0meter/opensearch-dashboards-plugin-monitoring/compare/v1.1.1-osd3.9.0...v1.2.0-osd3.9.0
 [v1.1.1-osd3.9.0]: https://github.com/Psych0meter/opensearch-dashboards-plugin-monitoring/compare/v1.1.1-osd3.8.0...v1.1.1-osd3.9.0
 [v1.1.1-osd3.8.0]: https://github.com/Psych0meter/opensearch-dashboards-plugin-monitoring/compare/v1.1.0-osd3.8.0...v1.1.1-osd3.8.0

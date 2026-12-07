@@ -164,9 +164,13 @@ If `opensearch.hosts` points at a load balancer or proxy, none of its hosts matc
 
 > **Note:** versions prior to 1.1.1 required a separate `monitoring.nodes` entry. That key is deprecated (the plugin logs a warning at startup if it's still set) and can be removed — it's no longer read.
 
+### Zones
+
+Graph View groups nodes by the `zone` node attribute. Nodes without it fall back to `availability_zone`, then `rack_id`, then `rack`; nodes with none of them are listed under `default`.
+
 ## Required permissions
 
-Every request is made with the signed-in user's credentials. A user missing one of these privileges gets an error naming the privilege for the affected section; the other sections keep working.
+Every request is made with the signed-in user's credentials. The configured host list (from `opensearch.hosts`) is only returned to users who hold `cluster:monitor/health`. A user missing one of these privileges gets an error naming the privilege for the affected section; the other sections keep working.
 
 
 - cluster:admin/snapshot/status

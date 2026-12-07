@@ -46,6 +46,22 @@ export interface RawNodeInfo {
   };
 }
 
+export interface RawSnapshotStatus {
+  snapshots?: {
+    snapshot?: string;
+    repository?: string;
+    uuid?: string;
+    state?: string;
+    shards_stats?: { done?: number; total?: number };
+    stats?: {
+      total?: { size_in_bytes?: number };
+      incremental?: { size_in_bytes?: number };
+      time_in_millis?: number;
+      start_time_in_millis?: number;
+    };
+  }[];
+}
+
 export interface RawClusterStats {
   cluster_name?: string;
   status?: string;

@@ -36,7 +36,13 @@ const MISSING_COLOR = BASE_PALETTE[2];
 
 const getRoleColor = (role: string): string => ROLE_COLORS[role] ?? DEFAULT_ROLE_COLOR;
 
+interface GraphNode {
+  id: string;
+  name: string;
+}
+
 interface HostRow {
+  id: string;
   name: string;
   y: number;
 }
@@ -111,7 +117,7 @@ export const NetworkGraph: React.FC<NetworkGraphProps> = ({ nodes, missingNodes 
   // Group node names by zone, then by role. Nodes with no roles reported
   // still get placed, under a synthetic "coordinating_only" bucket.
   const zoneMap = useMemo(() => {
-    const map: Record<string, Record<string, string[]>> = {};
+    const map: Record<string, Record<string, GraphNode[]>> = {};
     nodes.forEach(n => {
       const zone = (n.zone || 'default').trim();
       const roles = n.roles && n.roles.length > 0 ? n.roles : [NO_ROLE_BUCKET];
@@ -119,12 +125,17 @@ export const NetworkGraph: React.FC<NetworkGraphProps> = ({ nodes, missingNodes 
       roles.forEach(roleRaw => {
         const role = roleRaw.trim();
         if (!map[zone][role]) map[zone][role] = [];
-        map[zone][role].push(n.name);
+        map[zone][role].push({ id: n.id, name: n.name });
       });
     });
     Object.keys(map).forEach(zone => {
       Object.keys(map[zone]).forEach(role => {
-        map[zone][role] = Array.from(new Set(map[zone][role])).sort();
+        // Node names are not guaranteed unique in OpenSearch, so de-duplicate
+        // and key by node id, not by name.
+        const unique = new Map(map[zone][role].map((node) => [node.id, node]));
+        map[zone][role] = Array.from(unique.values()).sort(
+          (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)
+        );
       });
     });
     return map;
@@ -138,20 +149,21 @@ export const NetworkGraph: React.FC<NetworkGraphProps> = ({ nodes, missingNodes 
       const roleNames = Object.keys(zoneMap[zone]).sort();
       let cursorY = CARD_TITLE_HEIGHT;
       const roles: RoleBlock[] = roleNames.map(role => {
-        const hostNames = zoneMap[zone][role];
+        const hostNodes = zoneMap[zone][role];
         const blockTop = cursorY;
-        const hosts: HostRow[] = hostNames.map((name, idx) => ({
+        const hosts: HostRow[] = hostNodes.map(({ id, name }, idx) => ({
+          id,
           name,
           y: blockTop + ROLE_TITLE_HEIGHT + ROLE_TOP_PADDING + idx * HOST_ROW_HEIGHT + HOST_ROW_HEIGHT / 2,
         }));
         const height =
-          ROLE_TITLE_HEIGHT + ROLE_TOP_PADDING + hostNames.length * HOST_ROW_HEIGHT + ROLE_BOTTOM_PADDING;
+          ROLE_TITLE_HEIGHT + ROLE_TOP_PADDING + hostNodes.length * HOST_ROW_HEIGHT + ROLE_BOTTOM_PADDING;
         cursorY = blockTop + height + ROLE_MARGIN;
         return { role, y: blockTop, height, hosts };
       });
 
       const uniqueHosts = new Set<string>();
-      roleNames.forEach(role => zoneMap[zone][role].forEach(h => uniqueHosts.add(h)));
+      roleNames.forEach(role => zoneMap[zone][role].forEach(h => uniqueHosts.add(h.id)));
 
       return {
         kind: 'zone',
@@ -169,6 +181,7 @@ export const NetworkGraph: React.FC<NetworkGraphProps> = ({ nodes, missingNodes 
     if (missingNodes.length === 0) return null;
     const sorted = Array.from(new Set(missingNodes)).sort();
     const hosts: HostRow[] = sorted.map((name, idx) => ({
+      id: name,
       name,
       y: CARD_TITLE_HEIGHT + ROLE_TOP_PADDING + idx * HOST_ROW_HEIGHT + HOST_ROW_HEIGHT / 2,
     }));
@@ -269,7 +282,7 @@ export const NetworkGraph: React.FC<NetworkGraphProps> = ({ nodes, missingNodes 
                   {`${card.hosts.length} configured, not reporting`}
                 </Text>
                 {card.hosts.map(host => (
-                  <Group key={host.name}>
+                  <Group key={host.id}>
                     <circle cx={DOT_X} cy={host.y} r={DOT_RADIUS} fill={MISSING_COLOR} />
                     <text x={LABEL_X} y={host.y} dominantBaseline='central' fontSize={13} className='monitoringGraph__label'>
                       {host.name}
@@ -321,7 +334,7 @@ export const NetworkGraph: React.FC<NetworkGraphProps> = ({ nodes, missingNodes 
                       {`Role: ${roleBlock.role}`}
                     </Text>
                     {roleBlock.hosts.map(host => (
-                      <Group key={host.name}>
+                      <Group key={host.id}>
                         <circle cx={11} cy={host.y - roleBlock.y} r={DOT_RADIUS} fill={color} />
                         <text x={25} y={host.y - roleBlock.y} dominantBaseline='central' fontSize={13} className='monitoringGraph__label'>
                           {host.name}
