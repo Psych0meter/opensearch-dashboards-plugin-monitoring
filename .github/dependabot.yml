@@ -1,11 +1,33 @@
 version: 2
 updates:
   # Keeps the commit-pinned actions in .github/workflows up to date.
+  # One grouped PR per month instead of one per action: upload-artifact and
+  # download-artifact must stay on matching majors, and the release-only
+  # jobs are not exercised by pull request checks, so review it as a whole
+  # and run the release workflow manually before tagging.
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: monthly
+    groups:
+      # Same-major updates of dev tooling arrive together.
+      dev-tooling:
+        dependency-type: development
+        update-types: ["minor", "patch"]
+    ignore:
+      # Types must match the Node version of the targeted Dashboards (22.x).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # visx 4 is only worth taking after trying the plugin in a real
+      # Dashboards (React version, bundling); @visx/group and @visx/text
+      # must move together.
+      - dependency-name: "@visx/*"
+        update-types: ["version-update:semver-major"]
