@@ -1,6 +1,7 @@
 {
   "name": "monitoring",
-  "version": "1.2.0",
+  "version": "1.2.1",
+  "license": "Apache-2.0",
   "private": true,
   "scripts": {
     "build": "node ../../scripts/plugin_helpers build",

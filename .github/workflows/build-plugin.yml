@@ -33,7 +33,7 @@ jobs:
 
     steps:
       - name: Checkout Plugin
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ inputs.ref }}
           path: monitoring-plugin
@@ -70,7 +70,7 @@ jobs:
 
       # Shallow clone OSD (depth 1) is MUCH faster than a full clone
       - name: Checkout OpenSearch Dashboards (Shallow)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: opensearch-project/OpenSearch-Dashboards
           ref: ${{ inputs.osd_version }}
@@ -83,7 +83,7 @@ jobs:
           mv monitoring-plugin OpenSearch-Dashboards/plugins/monitoring
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: 'OpenSearch-Dashboards/.node-version'
 
@@ -154,7 +154,7 @@ jobs:
           echo "Packaged $NAME"
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: plugin-${{ inputs.osd_version }}
           path: OpenSearch-Dashboards/plugin-dist/*.zip

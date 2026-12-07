@@ -39,7 +39,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Test release scripts
         run: .github/scripts/test.sh
@@ -102,6 +102,25 @@ jobs:
     with:
       osd_version: ${{ matrix.osd_version }}
 
+  # Single, stable check name for branch protection. The build job's own
+  # check name contains the Dashboards version (e.g. "build (3.9.0) /
+  # Dashboards 3.9.0") and changes whenever the manifest's target version
+  # does, so require "ci-gate" instead of the individual jobs. Only pull
+  # requests need it; tag and manual runs skip it.
+  ci-gate:
+    name: ci-gate
+    needs: [plan, build]
+    if: ${{ always() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require plan and build to succeed
+        env:
+          PLAN_RESULT: ${{ needs.plan.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+        run: |
+          echo "plan: $PLAN_RESULT, build: $BUILD_RESULT"
+          [ "$PLAN_RESULT" = "success" ] && [ "$BUILD_RESULT" = "success" ]
+
   release:
     needs: [plan, build]
     # Publish whatever built successfully: a Dashboards version that does not
@@ -117,10 +136,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Download build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: plugin-*
           merge-multiple: true
@@ -160,7 +179,7 @@ jobs:
             .github/scripts/render-compat-notes.sh < changelog_section.md > release_notes.md
 
       - name: Create Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ needs.plan.outputs.release_tag }}
           target_commitish: ${{ github.sha }}

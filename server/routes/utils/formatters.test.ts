@@ -251,3 +251,20 @@ describe('formatRecoveryStats', () => {
     expect(row.bytes_percent).toBe('-');
   });
 });
+
+describe('formatNodeStats zone attribute', () => {
+  const zoneOf = (attributes: Record<string, string> | undefined) =>
+    formatNodeStats({ n1: { name: 'n1', attributes } }, {})[0].zone;
+
+  it('prefers `zone`, then falls back to other awareness attributes', () => {
+    expect(zoneOf({ zone: 'a', rack_id: 'r1' })).toBe('a');
+    expect(zoneOf({ availability_zone: 'eu-1a', rack_id: 'r1' })).toBe('eu-1a');
+    expect(zoneOf({ rack_id: 'r1' })).toBe('r1');
+    expect(zoneOf({ rack: 'r2' })).toBe('r2');
+  });
+
+  it('is null when no awareness attribute is present', () => {
+    expect(zoneOf({ other: 'x' })).toBeNull();
+    expect(zoneOf(undefined)).toBeNull();
+  });
+});

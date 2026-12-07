@@ -9,6 +9,20 @@ import {
 import { RawNodeInfo, RawNodeStats } from './raw_types';
 
 /**
+ * Node attributes commonly used for shard allocation awareness, in order of
+ * preference. `zone` is the plugin's historical (and documented) attribute.
+ */
+export const ZONE_ATTRIBUTES = ['zone', 'availability_zone', 'rack_id', 'rack'];
+
+function getZone(attributes: Record<string, string> | undefined): string | null {
+  for (const key of ZONE_ATTRIBUTES) {
+    const value = toNullableString(attributes?.[key]);
+    if (value) return value;
+  }
+  return null;
+}
+
+/**
  * Formats per-node stats (from /_nodes/stats) and enriches each node with
  * fields only exposed by the Nodes Info API (version, HTTP publish address).
  *
@@ -37,7 +51,7 @@ export function formatNodeStats(
       http_address: toNullableString(info.http?.publish_address),
       version: toNullableString(info.version),
       roles: Array.isArray(node?.roles) ? node.roles : [],
-      zone: toNullableString(node?.attributes?.zone),
+      zone: getZone(node?.attributes),
       uptime: toNullableNumber(node?.jvm?.uptime_in_millis),
       cpu: { percent: toNumber(node?.os?.cpu?.percent) },
       mem: toUsage(node?.os?.mem?.used_in_bytes, node?.os?.mem?.total_in_bytes),

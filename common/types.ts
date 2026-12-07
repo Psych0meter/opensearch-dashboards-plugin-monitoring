@@ -56,6 +56,19 @@ export interface RecoveryStats {
   translog_total: number;
 }
 
+/** A snapshot that is currently running, as shown in the Running Snapshots table. */
+export interface RunningSnapshot {
+  snapshot: string;
+  repository: string;
+  uuid: string | null;
+  state: string;
+  shards_stats: { done: number; total: number };
+  total_size_in_bytes: number;
+  incremental_size_in_bytes: number;
+  duration_in_millis: number;
+  start_time_in_millis: number | null;
+}
+
 export interface ClusterStatsSummary {
   cluster_name: string | null;
   status: string | null;

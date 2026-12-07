@@ -36,6 +36,7 @@ import {
   NodeStats as ClusterNode,
   RecoveryStats as ClusterIndex,
   ExpectedHost,
+  RunningSnapshot as Snapshot,
   compareInventory,
 } from '../../common';
 import { NetworkGraph } from './NetworkGraph';
@@ -53,6 +54,17 @@ const [STATUS_GOOD, STATUS_WARNING, STATUS_DANGER] = STATUS_PALETTE;
 const SUBDUED_TEXT_COLOR = euiPaletteGray(3)[1];
 const BORDER_COLOR = euiPaletteGray(5)[0];
 const INFO_COLOR = euiPaletteColorBlind()[1];
+
+const VerticalSeparator = () => (
+  <div
+    style={{
+      borderLeft: `1px solid ${BORDER_COLOR}`,
+      height: '90%',
+      margin: '0 16px',
+      alignSelf: 'center',
+    }}
+  />
+);
 
 /**
  * Interface for the dependencies required by the MonitoringApp component
@@ -84,90 +96,6 @@ interface ClusterHealth {
  */
 interface ClusterConfig {
   hosts: ExpectedHost[];
-}
-
-/**
- * Interface representing snapshot statistics
- */
-interface SnapshotStats {
-  incremental: {
-    file_count: number;
-    size_in_bytes: number;
-  };
-  processed: {
-    file_count: number;
-    size_in_bytes: number;
-  };
-  total: {
-    file_count: number;
-    size_in_bytes: number;
-  };
-  start_time_in_millis: number;
-  time_in_millis: number;
-}
-
-/**
- * Interface representing snapshot shard information
- */
-interface SnapshotShard {
-  stage: string;
-  stats: {
-    incremental?: {
-      file_count: number;
-      size_in_bytes: number;
-    };
-    processed?: {
-      file_count: number;
-      size_in_bytes: number;
-    };
-    total: {
-      file_count: number;
-      size_in_bytes: number;
-    };
-    start_time_in_millis: number;
-    time_in_millis: number;
-  };
-}
-
-/**
- * Interface representing snapshot index information
- */
-interface SnapshotIndex {
-  shards_stats: {
-    initializing: number;
-    started: number;
-    finalizing: number;
-    done: number;
-    failed: number;
-    total: number;
-  };
-  stats: SnapshotStats;
-  shards: {
-    [shardNumber: string]: SnapshotShard;
-  };
-}
-
-/**
- * Interface representing a snapshot
- */
-interface Snapshot {
-  snapshot: string;
-  repository: string;
-  uuid: string;
-  state: string;
-  include_global_state: boolean;
-  shards_stats: {
-    initializing: number;
-    started: number;
-    finalizing: number;
-    done: number;
-    failed: number;
-    total: number;
-  };
-  stats: SnapshotStats;
-  indices: {
-    [indexName: string]: SnapshotIndex;
-  };
 }
 
 /**
@@ -233,14 +161,6 @@ export const MonitoringApp = ({
     setLocalStorageItem(`${PLUGIN_ID}.autoRefresh`, value);
   };
 
-  const VerticalSeparator = () => (
-    <div style={{
-      borderLeft: `1px solid ${BORDER_COLOR}`,
-      height: '90%',
-      margin: '0 16px',
-      alignSelf: 'center'
-    }} />
-  );
 
   /**
    * Handles changes to the refresh interval input. Invalid values (empty,
@@ -431,18 +351,26 @@ export const MonitoringApp = ({
     }
   }, [http, reportResult]);
 
+  // Recovery is also refetched on its own when "Hide completed items" is
+  // toggled, possibly while a refresh is in flight. Only the most recently
+  // started request may update the table, so a slow response for the
+  // previous setting can't overwrite the current one.
+  const recoveryRequestRef = useRef(0);
+
   const fetchRecovery = useCallback(async (): Promise<boolean> => {
+    const requestId = ++recoveryRequestRef.current;
+    const isLatest = () => requestId === recoveryRequestRef.current;
     setRecoveryLoading(true);
     try {
       const recovData = await http.get(`/api/${PLUGIN_ID}/recovery`, {
         query: { include_completed: !hideDone },
       });
-      setRecoveryData(recovData);
+      if (isLatest()) setRecoveryData(recovData);
       return reportResult('recovery', '');
     } catch (err) {
       return reportResult('recovery', 'Failed to fetch recovery data', err);
     } finally {
-      setRecoveryLoading(false);
+      if (isLatest()) setRecoveryLoading(false);
     }
   }, [http, reportResult, hideDone]);
 
@@ -463,7 +391,7 @@ export const MonitoringApp = ({
     setSnapshotsLoading(true);
     try {
       const response = await http.get(`/api/${PLUGIN_ID}/snapshots`);
-      setSnapshotsData(Array.isArray(response?.snapshots) ? response.snapshots : []);
+      setSnapshotsData(Array.isArray(response) ? response : []);
       return reportResult('snapshots', '');
     } catch (err) {
       setSnapshotsData([]);
@@ -625,6 +553,7 @@ export const MonitoringApp = ({
     {
       field: 'cpu',
       name: 'CPU',
+      sortable: (node: ClusterNode) => node.cpu.percent,
       render: (cpu: { percent: number }) => (
         <div style={{ width: '90%' }}>
           <EuiProgress
@@ -639,6 +568,7 @@ export const MonitoringApp = ({
     },
     {
       field: 'mem',
+      sortable: (node: ClusterNode) => node.mem.percent,
       name: (
         <EuiToolTip
           content={
@@ -668,6 +598,7 @@ export const MonitoringApp = ({
     {
       field: 'heap',
       name: 'JVM Heap',
+      sortable: (node: ClusterNode) => node.heap.percent,
       render: (heap: { percent: number; used: number; total: number }) => (
         <div style={{ width: '90%' }}>
           <EuiProgress
@@ -683,7 +614,8 @@ export const MonitoringApp = ({
     },
     {
       field: 'swap',
-      name: 'SWAP',
+      name: 'Swap',
+      sortable: (node: ClusterNode) => node.swap.percent,
       render: (swap: { percent: number; used: number; total: number }) => (
         <div style={{ width: '90%' }}>
           <EuiProgress
@@ -700,6 +632,7 @@ export const MonitoringApp = ({
     {
       field: 'fs',
       name: 'Filesystem',
+      sortable: (node: ClusterNode) => node.fs.percent,
       render: (fs: { percent: number; used: number; total: number }) => (
         <div style={{ width: '90%' }}>
           <EuiProgress
@@ -825,11 +758,14 @@ export const MonitoringApp = ({
       field: 'snapshot',
       name: 'Snapshot',
       sortable: true,
-      render: (name: string, item: Snapshot) => (
-        <EuiToolTip content={`UUID: ${item.uuid}`}>
-          <span>{name}</span>
-        </EuiToolTip>
-      ),
+      render: (name: string, item: Snapshot) =>
+        item.uuid ? (
+          <EuiToolTip content={`UUID: ${item.uuid}`}>
+            <span>{name}</span>
+          </EuiToolTip>
+        ) : (
+          name
+        ),
     },
     {
       field: 'repository',
@@ -854,6 +790,7 @@ export const MonitoringApp = ({
     {
       field: 'shards_stats',
       name: 'Shards',
+      sortable: (item: Snapshot) => item.shards_stats.done,
       render: (stats: { done: number; total: number }) => {
         const percent = stats.total > 0 ? Math.round((stats.done / stats.total) * 100) : 0;
         return (
@@ -871,27 +808,27 @@ export const MonitoringApp = ({
       },
     },
     {
-      field: 'stats.total.size_in_bytes',
+      field: 'total_size_in_bytes',
       name: 'Total Size',
       render: (size: number) => formatBytes(size),
       sortable: true,
     },
     {
-      field: 'stats.incremental.size_in_bytes',
+      field: 'incremental_size_in_bytes',
       name: 'Incremental Size',
       render: (size: number) => (size ? formatBytes(size) : '-'),
       sortable: true,
     },
     {
-      field: 'stats.time_in_millis',
+      field: 'duration_in_millis',
       name: 'Duration',
       render: (time: number) => formatDuration(time),
       sortable: true,
     },
     {
-      field: 'stats.start_time_in_millis',
+      field: 'start_time_in_millis',
       name: 'Start Time',
-      render: (time: number) => new Date(time).toLocaleString(),
+      render: (time: number | null) => (time != null ? new Date(time).toLocaleString() : '-'),
       sortable: true,
     },
   ];
@@ -904,7 +841,7 @@ export const MonitoringApp = ({
             <EuiTitle size='m'>
               <h2>
                 <FormattedMessage
-                  id={`${PLUGIN_ID}clusterTitle`}
+                  id={`${PLUGIN_ID}.clusterTitle`}
                   defaultMessage='Cluster'
                 />
               </h2>
@@ -1069,7 +1006,7 @@ export const MonitoringApp = ({
               <EuiTitle size='m'>
                 <h2>
                   <FormattedMessage
-                    id={`${PLUGIN_ID}nodesTitle`}
+                    id={`${PLUGIN_ID}.nodesTitle`}
                     defaultMessage='Nodes'
                   />
                 </h2>
@@ -1262,7 +1199,7 @@ export const MonitoringApp = ({
               <EuiTitle size='m'>
                 <h2>
                   <FormattedMessage
-                    id={`${PLUGIN_ID}shardsTitle`}
+                    id={`${PLUGIN_ID}.shardsTitle`}
                     defaultMessage='Shards'
                   />
                 </h2>
@@ -1314,11 +1251,20 @@ export const MonitoringApp = ({
 
               <EuiFlexItem grow={false}>
                 <EuiStat
-                  title={clusterStats?.indices?.shards?.replication ? `${(clusterStats.indices.shards.replication * 100).toFixed(2)}%` : '--'}
+                  title={
+                    clusterStats?.indices?.shards?.replication != null
+                      ? clusterStats.indices.shards.replication.toFixed(2)
+                      : '--'
+                  }
                   description={
-                    <span>
-                      <EuiIcon type='shard' /> Replication Factor
-                    </span>
+                    <EuiToolTip
+                      position='bottom'
+                      content='Average number of replica copies per primary shard (0 = no replicas).'
+                    >
+                      <span>
+                        <EuiIcon type='shard' /> Replication Factor <EuiIcon type='iInCircle' size='s' />
+                      </span>
+                    </EuiToolTip>
                   }
                   
                   textAlign='left'
@@ -1364,7 +1310,7 @@ export const MonitoringApp = ({
                     </span>
                   }
                   
-                  titleColor={(clusterHealth?.initializing_shards ?? 0) > 0 ? STATUS_DANGER : STATUS_GOOD}
+                  titleColor={(clusterHealth?.initializing_shards ?? 0) > 0 ? STATUS_WARNING : STATUS_GOOD}
                   textAlign='left'
                   isLoading={clusterHealthLoading}
                 />
@@ -1372,7 +1318,11 @@ export const MonitoringApp = ({
 
               <EuiFlexItem grow={false}>
                 <EuiStat
-                  title={clusterHealth?.active_shards_percent_as_number ? `${clusterHealth.active_shards_percent_as_number.toFixed(2)}%` : '--'}
+                  title={
+                    clusterHealth?.active_shards_percent_as_number != null
+                      ? `${clusterHealth.active_shards_percent_as_number.toFixed(2)}%`
+                      : '--'
+                  }
                   description={
                     <span>
                       <EuiIcon type='shard' /> Active Shards (%)
@@ -1392,7 +1342,7 @@ export const MonitoringApp = ({
               <EuiTitle size='m'>
                 <h2>
                   <FormattedMessage
-                    id={`${PLUGIN_ID}indicesTitle`}
+                    id={`${PLUGIN_ID}.indicesTitle`}
                     defaultMessage='Indices'
                   />
                 </h2>
@@ -1458,15 +1408,13 @@ export const MonitoringApp = ({
         </EuiPageContent>
       </EuiFlexItem>
 
-      <EuiSpacer size='l' />
-
       <EuiFlexItem grow={false}>
         <EuiPageContent grow={false}>
           <EuiPageContentHeader>
             <EuiTitle size='m'>
               <h2>
                 <FormattedMessage
-                  id={`${PLUGIN_ID}graphViewTitle`}
+                  id={`${PLUGIN_ID}.graphViewTitle`}
                   defaultMessage='Graph View'
                 />
               </h2>
@@ -1513,7 +1461,7 @@ export const MonitoringApp = ({
                       <h1>
                         <EuiIcon type='anomalyDetection' size="l"/>&nbsp;
                         <FormattedMessage
-                          id={`${PLUGIN_ID}pluginTitle`}
+                          id={`${PLUGIN_ID}.pluginTitle`}
                           defaultMessage='{name}'
                           values={{ name: PLUGIN_NAME }}
                         />
@@ -1559,7 +1507,6 @@ export const MonitoringApp = ({
                             step={5}
                             isInvalid={!isIntervalValid}
                             append={<EuiText size="xs"><span>sec</span></EuiText>}
-                            disabled={!autoRefresh}
                           />
                         </EuiFlexItem>
                       )}
@@ -1585,7 +1532,7 @@ export const MonitoringApp = ({
                   <EuiTitle>
                     <h2>
                       <FormattedMessage
-                        id={`${PLUGIN_ID}clusterNodesTitle`}
+                        id={`${PLUGIN_ID}.clusterNodesTitle`}
                         defaultMessage='Cluster Nodes'
                       />
                     </h2>
@@ -1620,7 +1567,7 @@ export const MonitoringApp = ({
                   <EuiTitle>
                     <h2>
                       <FormattedMessage
-                        id={`${PLUGIN_ID}snapshotsTitle`}
+                        id={`${PLUGIN_ID}.snapshotsTitle`}
                         defaultMessage='Running Snapshots'
                       />
                     </h2>
@@ -1632,10 +1579,11 @@ export const MonitoringApp = ({
                     items={snapshotsData}
                     columns={snapshotsColumns}
                     loading={snapshotsLoading}
+                    message='No snapshots are currently running.'
                     pagination={true}
                     sorting={{
                       sort: {
-                        field: 'stats.start_time_in_millis',
+                        field: 'start_time_in_millis',
                         direction: 'desc',
                       },
                     }}
@@ -1656,7 +1604,7 @@ export const MonitoringApp = ({
                   <EuiTitle>
                     <h2>
                       <FormattedMessage
-                        id={`${PLUGIN_ID}shardsRecoveryTitle`}
+                        id={`${PLUGIN_ID}.shardsRecoveryTitle`}
                         defaultMessage='Shards Recovery'
                       />
                     </h2>
@@ -1680,6 +1628,7 @@ export const MonitoringApp = ({
                     items={recoveryData}
                     columns={recoveryColumns}
                     loading={recoveryLoading}
+                    message={hideDone ? 'No ongoing shard recoveries.' : 'No shard recoveries.'}
                     pagination={true}
                     sorting={{
                       sort: {

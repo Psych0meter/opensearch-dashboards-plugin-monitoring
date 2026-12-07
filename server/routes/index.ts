@@ -7,9 +7,11 @@ import {
 import { formatNodeStats } from './utils/formatNodeStats';
 import { formatRecoveryStats } from './utils/formatRecoveryStats';
 import { formatClusterStats } from './utils/formatClusterStats';
+import { formatSnapshotStats } from './utils/formatSnapshotStats';
 import { sanitizeError } from './errors';
 import { HostResolver, getConfiguredHosts } from './inventory';
 import { PLUGIN_ID } from '../../common';
+import { ZONE_ATTRIBUTES } from './utils/formatNodeStats';
 import { schema, Type } from '@osd/config-schema';
 
 /**
@@ -23,7 +25,7 @@ const NODE_STATS_FILTER = [
   'ip',
   'transport_address',
   'roles',
-  'attributes.zone',
+  ...ZONE_ATTRIBUTES.map((attribute) => `attributes.${attribute}`),
   'os.cpu.percent',
   'os.mem.total_in_bytes',
   'os.mem.used_in_bytes',
@@ -36,6 +38,25 @@ const NODE_STATS_FILTER = [
   'jvm.mem.heap_max_in_bytes',
 ]
   .map((field) => `nodes.*.${field}`)
+  .join(',');
+
+/**
+ * Fields of the Snapshot Status API actually used by formatSnapshotStats.
+ * Per-index and per-shard detail is not requested.
+ */
+const SNAPSHOT_FILTER = [
+  'snapshot',
+  'repository',
+  'uuid',
+  'state',
+  'shards_stats.done',
+  'shards_stats.total',
+  'stats.total.size_in_bytes',
+  'stats.incremental.size_in_bytes',
+  'stats.time_in_millis',
+  'stats.start_time_in_millis',
+]
+  .map((field) => `snapshots.${field}`)
   .join(',');
 
 /**
@@ -189,12 +210,22 @@ export function defineRoutes(router: IRouter, logger: Logger) {
   // each host resolved to its addresses so the browser can match it against
   // node names, host names and publish addresses (see
   // common/node_inventory.ts).
+  //
+  // The inventory reveals internal host names and IP addresses, so it is only
+  // returned to users the cluster lets read cluster health (the same
+  // privilege the rest of the page needs): a cheap, filtered call made as the
+  // current user fails with 401/403 for anyone else.
   const resolver = new HostResolver();
   createRoute(router, logger, {
     path: '/config',
     resource: 'the configured node inventory',
-    privilege: 'none',
+    privilege: 'cluster:monitor/health',
     handler: async (context) => {
+      await context.core.opensearch.client.asCurrentUser.transport.request({
+        method: 'GET',
+        path: '/_cluster/health',
+        querystring: { filter_path: 'status' },
+      });
       const hosts = getConfiguredHosts(context.core.opensearch.client.asCurrentUser?.transport);
       return { data: { hosts: await resolver.resolveAll(hosts) } };
     },
@@ -209,8 +240,9 @@ export function defineRoutes(router: IRouter, logger: Logger) {
       const result = await context.core.opensearch.client.asCurrentUser.transport.request({
         method: 'GET',
         path: '/_snapshot/_status',
+        querystring: { filter_path: SNAPSHOT_FILTER },
       });
-      return result.body ?? {};
+      return formatSnapshotStats(result.body);
     },
   });
 }
