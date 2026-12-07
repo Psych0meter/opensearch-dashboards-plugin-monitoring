@@ -13,19 +13,16 @@ updates:
       actions:
         patterns: ["*"]
 
+  # eslint, @typescript-eslint/*, @types/node and typescript are deliberately
+  # NOT declared in package.json: the plugin is built inside an OpenSearch
+  # Dashboards checkout, which pins them in its root package.json and fails
+  # `yarn osd bootstrap` ([single_version_dependencies]) if the plugin declares
+  # a different range. The plugin uses the ones OpenSearch Dashboards provides.
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: monthly
-    groups:
-      # Same-major updates of dev tooling arrive together.
-      dev-tooling:
-        dependency-type: development
-        update-types: ["minor", "patch"]
     ignore:
-      # Types must match the Node version of the targeted Dashboards (22.x).
-      - dependency-name: "@types/node"
-        update-types: ["version-update:semver-major"]
       # visx 4 is only worth taking after trying the plugin in a real
       # Dashboards (React version, bundling); @visx/group and @visx/text
       # must move together.
