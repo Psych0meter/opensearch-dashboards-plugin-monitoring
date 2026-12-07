@@ -102,6 +102,25 @@ jobs:
     with:
       osd_version: ${{ matrix.osd_version }}
 
+  # Single, stable check name for branch protection. The build job's own
+  # check name contains the Dashboards version (e.g. "build (3.9.0) /
+  # Dashboards 3.9.0") and changes whenever the manifest's target version
+  # does, so require "ci-gate" instead of the individual jobs. Only pull
+  # requests need it; tag and manual runs skip it.
+  ci-gate:
+    name: ci-gate
+    needs: [plan, build]
+    if: ${{ always() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require plan and build to succeed
+        env:
+          PLAN_RESULT: ${{ needs.plan.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+        run: |
+          echo "plan: $PLAN_RESULT, build: $BUILD_RESULT"
+          [ "$PLAN_RESULT" = "success" ] && [ "$BUILD_RESULT" = "success" ]
+
   release:
     needs: [plan, build]
     # Publish whatever built successfully: a Dashboards version that does not
